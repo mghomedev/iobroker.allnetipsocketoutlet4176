@@ -85,20 +85,19 @@ See the documentation of [ioBroker.repositories](https://github.com/ioBroker/ioB
 
 ### Test the adapter manually on a local ioBroker installation
 In order to install the adapter locally without publishing, the following steps are recommended:
-1. Create a tarball from your dev directory:  
+1. Build the adapter and create a tarball from your dev directory:  
 	```bash
+	npm run build
 	npm pack
 	```
 1. Upload the resulting file to your ioBroker host
-1. Install it locally (The paths are different on Windows):
+1. Install it as the ioBroker user (The paths are different on Windows):
 	```bash
 	cd /opt/iobroker
-	npm i /path/to/tarball.tgz
+	./iobroker url /path/to/tarball.tgz allnetipsocketoutlet4176
 	```
 
-For later updates, the above procedure is not necessary. Just do the following:
-1. Overwrite the changed files in the adapter directory (`/opt/iobroker/node_modules/iobroker.allnetipsocketoutlet4176`)
-1. Execute `iobroker upload allnetipsocketoutlet4176` on the ioBroker host
+Repeat these steps for later updates. Do not overwrite files in the adapter directory (`/opt/iobroker/node_modules/iobroker.allnetipsocketoutlet4176`) by hand: ioBroker refers to the tarball, and npm unpacks it again and discards such changes. See [MIGRATION-js-controller-8.md](MIGRATION-js-controller-8.md) for details.
 
 ## Changelog
 
