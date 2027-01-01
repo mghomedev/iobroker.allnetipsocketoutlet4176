@@ -74,13 +74,14 @@ class Allnetipsocketoutlet4176 extends utils.Adapter {
       this._allnet.debug = this.log.debug;
     }
 
-    if (this.config.testOnStartup) {
-      await this._allnet.triggerUpdateAllStates();
+    // If the device cannot be read now, the adapter keeps running and the
+    // states are created by the first timer tick that reaches the device.
+    if (this.config.testOnStartup && (await this.readDevice())) {
       if (this.config.testOnStartupInvertSwitches) {
         for (var a of this._allnet.actors) {
           if (a.id != null) {
             let switchTo = !a.state;
-            await this._allnet.triggerSetActorState(a.id, switchTo);
+            await this.switchActor(a.id, switchTo);
           }
         }
       }
@@ -118,7 +119,97 @@ class Allnetipsocketoutlet4176 extends utils.Adapter {
     /*await*/ this.initTimer();
   }
 
+  /**
+   * Removes "user:password@" from URLs in a text, so that credentials never
+   * reach the log.
+   */
+  private hideCredentials(text: string): string {
+    return text.replace(/(\w+:\/\/)[^\/\s@]*@/g, "$1");
+  }
+
+  /**
+   * Turns a failure of the device library into a short text for the log.
+   * For network errors only the reason is kept, e.g.
+   * "connect EHOSTUNREACH 192.168.1.100:80".
+   */
+  private describeError(err: any): string {
+    let text = err instanceof Error ? err.message : String(err);
+    const marker = "reason: ";
+    const k = text.lastIndexOf(marker);
+    if (k >= 0) {
+      text = text.substring(k + marker.length);
+    }
+    return this.hideCredentials(text);
+  }
+
+  // null = not read yet, true = last read worked, false = last read failed
+  private _deviceReachable: boolean | null = null;
+
+  /**
+   * Reads everything from the device. A failure does not end the adapter:
+   * it is logged as one warning when the device stops answering (later
+   * failures only on debug level) and the next timer tick tries again.
+   * @returns true if the device was read
+   */
+  private async readDevice(): Promise<boolean> {
+    if (this._allnet == null) return false;
+
+    const device = this.hideCredentials(String(this.config.allnetdeviceurl));
+    try {
+      await this._allnet.triggerUpdateAllStates();
+    } catch (err) {
+      const message =
+        "Cannot read the ALLNET device at " +
+        device +
+        ": " +
+        this.describeError(err) +
+        ". Trying again every " +
+        this.config.syncseconds +
+        " seconds.";
+      if (this._deviceReachable === false) {
+        this.log.debug(message);
+      } else {
+        this.log.warn(message);
+      }
+      this._deviceReachable = false;
+      return false;
+    }
+
+    if (this._deviceReachable === false) {
+      this.log.info("The ALLNET device at " + device + " can be read again.");
+    }
+    this._deviceReachable = true;
+    return true;
+  }
+
+  /**
+   * Switches an actor. A failure does not end the adapter, it is logged as
+   * a warning.
+   * @returns true if the device confirmed the new state
+   */
+  private async switchActor(actorID: string, onOff: boolean): Promise<boolean> {
+    if (this._allnet == null) return false;
+
+    try {
+      await this._allnet.triggerSetActorState(actorID, onOff);
+      return true;
+    } catch (err) {
+      this.log.warn(
+        "Cannot switch actor " +
+          actorID +
+          " of the ALLNET device at " +
+          this.hideCredentials(String(this.config.allnetdeviceurl)) +
+          " to " +
+          onOff +
+          ": " +
+          this.describeError(err)
+      );
+      return false;
+    }
+  }
+
   private /*async*/ initTimer() {
+    if (this._unloaded) return; // no new timer while the adapter shuts down
     if (this._timer == null) {
       this._timer = setTimeout(() => {
         this._timer = null;
@@ -425,8 +516,13 @@ class Allnetipsocketoutlet4176 extends utils.Adapter {
       if (this._inOnTimerTick > 0) return; // refresh will follow up in onTimerTick code itself
       athis.refreshAllAdapterStatesFromCurrentAllNetObject();
     };
+    this._statesCreated = true;
     return;
   }
+
+  // false until the states have been created from a successful read, which
+  // can be later than the start if the device could not be reached then
+  private _statesCreated: boolean = false;
 
   private async refreshAllAdapterStatesFromCurrentAllNetObject() {
     var allnet = this._allnet;
@@ -487,13 +583,14 @@ class Allnetipsocketoutlet4176 extends utils.Adapter {
     }
     this._inOnTimerTick++;
     try {
-      await this._allnet.triggerUpdateAllStates();
-
-      if (this._allnet.actors.length <= 0) {
-        await this.createAllAdapterStatesFromCurrentAllNetObject();
-      } else {
-        await this.refreshAllAdapterStatesFromCurrentAllNetObject();
+      if (await this.readDevice()) {
+        if (!this._statesCreated || this._allnet.actors.length <= 0) {
+          await this.createAllAdapterStatesFromCurrentAllNetObject();
+        } else {
+          await this.refreshAllAdapterStatesFromCurrentAllNetObject();
+        }
       }
+      // also after a failed read, so that the next tick tries again
       await this.initTimer();
     } finally {
       this.log.debug("onTimerTick finished.  now=" + now);
@@ -503,12 +600,14 @@ class Allnetipsocketoutlet4176 extends utils.Adapter {
 
   private _timer: NodeJS.Timeout | null = null;
   private _allnet: ALLNETipsocketoutlet4176 | null = null;
+  private _unloaded: boolean = false;
 
   /**
    * Is called when adapter shuts down - callback has to be called under any circumstances!
    */
   private onUnload(callback: () => void): void {
     try {
+      this._unloaded = true;
       this.destroyTimer();
       this.log.debug("cleaned everything up...");
       callback();
@@ -570,8 +669,9 @@ class Allnetipsocketoutlet4176 extends utils.Adapter {
                   this.log.debug(
                     "triggerUpdateAllStates triggered by triggerForceRefresh state change now awaiting..."
                   );
-                  await allnet.triggerUpdateAllStates();
-                  await this.refreshAllAdapterStatesFromCurrentAllNetObject();
+                  if (await this.readDevice()) {
+                    await this.refreshAllAdapterStatesFromCurrentAllNetObject();
+                  }
 
                   if (hadTimer) {
                     this.initTimer(); // restart timer to avoid immediate updata gain
@@ -652,7 +752,7 @@ class Allnetipsocketoutlet4176 extends utils.Adapter {
                 newVal +
                 " ..."
             );
-            allnet.triggerSetActorState(actorID, newVal);
+            this.switchActor(actorID, newVal); // logs a warning if it fails
           } else {
             this.log.error(
               "Discarding unknown State Change for ActorID=" +

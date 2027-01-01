@@ -26,6 +26,12 @@ const fetch = require("node-fetch");
 const Headers = require("fetch-headers");
 const convertXMLJS = require("xml-js");
 
+/**
+ * A request to the device is given up after this many milliseconds, so that
+ * a device that does not answer cannot block the adapter forever.
+ */
+const REQUEST_TIMEOUT_MS = 30000;
+
 export function requestXMLGetFromSimpleHTTP(
   url: string,
   username: string | undefined,
@@ -34,17 +40,19 @@ export function requestXMLGetFromSimpleHTTP(
   let headers = new Headers();
 
   headers.append("Content-Type", "text/xml");
-  let authURL = url;
   if (username != null && password != null) {
-    //let headerAuthString = 'Basic ' + encode(username + ":" + password);
-    //headers.append('Authorization', headerAuthString);
-    authURL =
-      url.substring(0, 7) + username + ":" + password + "@" + url.substring(7);
+    // The credentials are sent in the Authorization header and are not put
+    // into the URL: error messages quote the URL and would carry the
+    // password into the log. The device receives the same header as before.
+    let headerAuthString =
+      "Basic " + Buffer.from(username + ":" + password).toString("base64");
+    headers.append("Authorization", headerAuthString);
   }
 
-  return fetch(authURL, {
+  return fetch(url, {
     method: "get",
-    headers: headers
+    headers: headers,
+    timeout: REQUEST_TIMEOUT_MS
   })
     .then((response: any) => response.text())
     .then((str: string) => {

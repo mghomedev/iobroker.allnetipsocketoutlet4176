@@ -101,6 +101,12 @@ Repeat these steps for later updates. Do not overwrite files in the adapter dire
 
 ## Changelog
 
+### 0.0.10
+* (mghomedev) a device that cannot be reached no longer ends the adapter: it logs one warning, tries again at every poll and logs once when the device answers again. Before, the adapter crashed and ioBroker gave up restarting it after three attempts
+* (mghomedev) a switch command that fails is logged as a warning instead of ending the adapter
+* (mghomedev) the login is sent in the `Authorization` header instead of in the URL, so the password can no longer appear in log messages; passwords with special characters work now
+* (mghomedev) a request to the device is given up after 30 seconds
+
 ### 0.0.9
 * (mghomedev) compatibility with js-controller 8 and Node.js 24: replaced the deprecated `createState`/`createChannel` calls, so the log no longer fills with "deprecated" messages
 * (mghomedev) `io-package.json` and the admin files are part of the npm package, and `io-package.json` carries the same version as `package.json`
