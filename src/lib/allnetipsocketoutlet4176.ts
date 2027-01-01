@@ -22,8 +22,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
-import { encode } from "punycode";
-
 const fetch = require("node-fetch");
 const Headers = require("fetch-headers");
 const convertXMLJS = require("xml-js");
@@ -41,7 +39,7 @@ export function requestXMLGetFromSimpleHTTP(
     //let headerAuthString = 'Basic ' + encode(username + ":" + password);
     //headers.append('Authorization', headerAuthString);
     authURL =
-      url.substr(0, 7) + username + ":" + password + "@" + url.substr(7);
+      url.substring(0, 7) + username + ":" + password + "@" + url.substring(7);
   }
 
   return fetch(authURL, {

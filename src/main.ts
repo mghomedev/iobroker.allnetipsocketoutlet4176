@@ -10,7 +10,6 @@ import {
   ALLNETipsocketoutlet4176,
   ALLNETipsocketoutlet4176Actor
 } from "./lib/allnetipsocketoutlet4176";
-import { isNullOrUndefined } from "util";
 
 // Load your modules here, e.g.:
 // import * as fs from "fs";
@@ -110,8 +109,8 @@ class Allnetipsocketoutlet4176 extends utils.Adapter {
     // ack should be always set to true if the value is received from or acknowledged from the target system
     await this.setStateAsync("timerIsRunning", { val: false, ack: true });
 
-    await this.createChannel("", "sensors");
-    await this.createChannel("", "actors");
+    await this.ensureChannel("sensors");
+    await this.ensureChannel("actors");
 
     // in this template all states changes inside the adapters namespace are subscribed
     this.subscribeStates("*");
@@ -137,6 +136,53 @@ class Allnetipsocketoutlet4176 extends utils.Adapter {
     }
   }
 
+  /**
+   * Makes a name usable as part of an object id, the same way the former
+   * createState()/createChannel() of js-controller did.
+   */
+  private toIdPart(name: string): string {
+    return name.replace(this.FORBIDDEN_CHARS, "_").replace(/\./g, "_");
+  }
+
+  /**
+   * Creates the channel object if it does not exist yet.
+   * Replaces createChannel(), which js-controller has deprecated.
+   */
+  private async ensureChannel(channelName: string): Promise<void> {
+    await this.setObjectNotExistsAsync(this.toIdPart(channelName), {
+      type: "channel",
+      common: { name: channelName },
+      native: {}
+    });
+  }
+
+  /**
+   * Creates the state object if it does not exist yet and then writes the
+   * value read from the device. A value of undefined leaves the state as it
+   * is; null is written and marks a state without a reading.
+   * Replaces createState(), which js-controller has deprecated.
+   */
+  private async ensureState(
+    channelName: string,
+    stateName: string,
+    common: ioBroker.StateCommon,
+    value?: ioBroker.StateValue
+  ): Promise<void> {
+    const id =
+      (channelName ? this.toIdPart(channelName) + "." : "") +
+      this.toIdPart(stateName);
+
+    await this.setObjectNotExistsAsync(id, {
+      type: "state",
+      common: common,
+      native: {}
+    });
+
+    if (value !== undefined) {
+      await this.setStateAsync(id, { val: value, ack: true });
+    }
+  }
+
   private async createAllAdapterStatesFromCurrentAllNetObject() {
     var allnet = this._allnet;
     if (allnet == null || allnet.actors == null || allnet.sensors == null)
@@ -150,8 +196,7 @@ class Allnetipsocketoutlet4176 extends utils.Adapter {
         adapterPrefix
     );
 
-    await this.createState(
-      "",
+    await this.ensureState(
       "",
       "device_name",
       {
@@ -163,18 +208,10 @@ class Allnetipsocketoutlet4176 extends utils.Adapter {
         role: "value",
         desc: "Device name"
       },
-      () => {
-        if (allnet != null && allnet.device_name != null) {
-          this.setStateAsync(adapterPrefix + ".device_name", {
-            val: allnet.device_name,
-            ack: true
-          });
-        }
-      }
+      allnet.device_name
     );
 
-    await this.createState(
-      "",
+    await this.ensureState(
       "",
       "device_date",
       {
@@ -186,18 +223,10 @@ class Allnetipsocketoutlet4176 extends utils.Adapter {
         role: "value",
         desc: "Device name"
       },
-      () => {
-        if (allnet != null && allnet.device_date != null) {
-          this.setStateAsync(adapterPrefix + ".device_date", {
-            val: allnet.device_date,
-            ack: true
-          });
-        }
-      }
+      allnet.device_date
     );
 
-    await this.createState(
-      "",
+    await this.ensureState(
       "",
       "device_uptime",
       {
@@ -209,18 +238,10 @@ class Allnetipsocketoutlet4176 extends utils.Adapter {
         role: "value",
         desc: "Device Uptime"
       },
-      () => {
-        if (allnet != null && allnet.device_uptime != null) {
-          this.setStateAsync(adapterPrefix + ".device_uptime", {
-            val: allnet.device_uptime,
-            ack: true
-          });
-        }
-      }
+      allnet.device_uptime
     );
 
-    await this.createState(
-      "",
+    await this.ensureState(
       "",
       "firmware",
       {
@@ -232,18 +253,10 @@ class Allnetipsocketoutlet4176 extends utils.Adapter {
         role: "value",
         desc: "Device Firwmare"
       },
-      () => {
-        if (allnet != null && allnet.firmware != null) {
-          this.setStateAsync(adapterPrefix + ".firmware", {
-            val: allnet.firmware,
-            ack: true
-          });
-        }
-      }
+      allnet.firmware
     );
 
-    await this.createState(
-      "",
+    await this.ensureState(
       "",
       "hardware_model",
       {
@@ -255,18 +268,10 @@ class Allnetipsocketoutlet4176 extends utils.Adapter {
         role: "value",
         desc: "Device Hardware Model"
       },
-      () => {
-        if (allnet != null && allnet.hardware_model != null) {
-          this.setStateAsync(adapterPrefix + ".hardware_model", {
-            val: allnet.hardware_model,
-            ack: true
-          });
-        }
-      }
+      allnet.hardware_model
     );
 
-    await this.createState(
-      "",
+    await this.ensureState(
       "",
       "hardware_revision",
       {
@@ -278,42 +283,25 @@ class Allnetipsocketoutlet4176 extends utils.Adapter {
         role: "value",
         desc: "Device Hardware Revision"
       },
-      () => {
-        if (allnet != null && allnet.hardware_revision != null) {
-          this.setStateAsync(adapterPrefix + ".hardware_revision", {
-            val: allnet.hardware_revision,
-            ack: true
-          });
-        }
-      }
+      allnet.hardware_revision
     );
 
-    await this.createState(
-      "",
-      "",
-      "triggerForceRefresh",
-      {
-        name: "triggerForceRefresh",
-        def: undefined,
-        type: "boolean",
-        read: false,
-        write: true,
-        role: "switch",
-        desc: "Trigger reading data from device and update states"
-      },
-      () => {
-        if (allnet != null) {
-          // doesnt make sense here to update  allnet.triggerUpdateAllStates();
-        }
-      }
-    );
+    // no value is written here: reading from the device is triggered by
+    // writing to this state, see onStateChange()
+    await this.ensureState("", "triggerForceRefresh", {
+      name: "triggerForceRefresh",
+      type: "boolean",
+      read: false,
+      write: true,
+      role: "switch",
+      desc: "Trigger reading data from device and update states"
+    });
 
     for (var aiter of allnet.actors) {
       let a = aiter; // make copy against function capturing "closure" issue in for loops
       if (a.id == null || a.id.length == 0) continue;
 
-      await this.createState(
-        "",
+      await this.ensureState(
         "actors",
         "actor_" + a.id + "_id",
         {
@@ -325,24 +313,10 @@ class Allnetipsocketoutlet4176 extends utils.Adapter {
           role: "value",
           desc: "Actor id"
         },
-        () => {
-          this.log.debug(
-            "createStateCallBack for a.id=" + a.id + " for id=" + a.id
-          );
-          if (a.id) {
-            this.setStateAsync(
-              adapterPrefix + ".actors.actor_" + a.id + "_id",
-              {
-                val: a.id,
-                ack: true
-              }
-            );
-          }
-        }
+        a.id
       );
 
-      await this.createState(
-        "",
+      await this.ensureState(
         "actors",
         "actor_" + a.id + "_name",
         {
@@ -354,26 +328,12 @@ class Allnetipsocketoutlet4176 extends utils.Adapter {
           role: "value",
           desc: "Actor name"
         },
-        () => {
-          this.log.debug(
-            "createStateCallBack for a.id=" + a.id + " for name=" + a.name
-          );
-          if (a.name) {
-            this.setStateAsync(
-              adapterPrefix + ".actors.actor_" + a.id + "_name",
-              {
-                val: a.name,
-                ack: true
-              }
-            );
-          }
-        }
+        a.name ? a.name : undefined
       );
 
-      await this.createState(
-        "",
+      await this.ensureState(
         "actors",
-        "actor_" + a.id + "_state",        
+        "actor_" + a.id + "_state",
         {
           name: "actor_" + a.id + "_state",
           def: a.state,
@@ -383,18 +343,7 @@ class Allnetipsocketoutlet4176 extends utils.Adapter {
           role: "switch",
           desc: "Actor current switch status"
         },
-        () => {
-          this.log.debug(
-            "createStateCallBack for a.id=" + a.id + " for state=" + a.state
-          );
-          this.setStateAsync(
-            adapterPrefix + ".actors.actor_" + a.id + "_state",
-            {
-              val: a.state,
-              ack: true
-            }
-          );
-        }
+        a.state !== undefined ? a.state : null
       );
     }
 
@@ -402,8 +351,11 @@ class Allnetipsocketoutlet4176 extends utils.Adapter {
       let s = siter; // make copy against function capturing "closure" issue in for loops
       if (s.id == null || s.id.length == 0) continue;
 
-      await this.createState(
-        "",
+      // a sensor without a numeric reading is written as null and gets no default
+      const current = Number(s.current);
+      const hasReading = Number.isFinite(current);
+
+      await this.ensureState(
         "sensors",
         "sensor_" + s.id + "_id",
         {
@@ -415,21 +367,10 @@ class Allnetipsocketoutlet4176 extends utils.Adapter {
           role: "value",
           desc: "Sensor id"
         },
-        () => {
-          if (s.id) {
-            this.setStateAsync(
-              adapterPrefix + ".sensors.sensor_" + s.id + "_id",
-              {
-                val: s.id,
-                ack: true
-              }
-            );
-          }
-        }
+        s.id
       );
 
-      await this.createState(
-        "",
+      await this.ensureState(
         "sensors",
         "sensor_" + s.id + "_name",
         {
@@ -441,47 +382,27 @@ class Allnetipsocketoutlet4176 extends utils.Adapter {
           role: "value",
           desc: "Sensor name"
         },
-        () => {
-          if (s.name) {
-            this.setStateAsync(
-              adapterPrefix + ".sensors.sensor_" + s.id + "_name",
-              {
-                val: s.name,
-                ack: true
-              }
-            );
-          }
-        }
+        s.name ? s.name : undefined
       );
 
-      await this.createState(
-        "",
+      await this.ensureState(
         "sensors",
-        "sensor_" + s.id + "_value",        
+        "sensor_" + s.id + "_value",
         {
           name: "sensor_" + s.id + "_value",
-          def: Number(s.current),
+          def: hasReading ? current : undefined,
           type: "number",
           read: true,
           write: false,
           role: "value",
           desc: "Sensor Current Value"
         },
-        () => {
-          this.setStateAsync(
-            adapterPrefix + ".sensors.sensor_" + s.id + "_value",
-            {
-              val: Number(s.current),
-              ack: true
-            }
-          );
-        }
+        hasReading ? current : null
       );
 
-      await this.createState(
-        "",
+      await this.ensureState(
         "sensors",
-        "sensor_" + s.id + "_unit",        
+        "sensor_" + s.id + "_unit",
         {
           name: "sensor_" + s.id + "_unit",
           def: s.unit,
@@ -491,15 +412,7 @@ class Allnetipsocketoutlet4176 extends utils.Adapter {
           role: "value",
           desc: "Sensor Unit of Value"
         },
-        () => {
-          this.setStateAsync(
-            adapterPrefix + ".sensors.sensor_" + s.id + "_unit",
-            {
-              val: s.unit,
-              ack: true
-            }
-          );
-        }
+        s.unit !== undefined ? s.unit : null
       );
     }
 
@@ -699,9 +612,9 @@ class Allnetipsocketoutlet4176 extends utils.Adapter {
       ) {
         let k = id.indexOf(stateprefix);
         if (k >= 0) {
-          let actorID = id.substr(
+          let actorID = id.substring(
             k + stateprefix.length,
-            id.length - k - statepostfix.length - stateprefix.length
+            id.length - statepostfix.length
           );
 
           let newVal: boolean;
@@ -773,7 +686,7 @@ class Allnetipsocketoutlet4176 extends utils.Adapter {
   // }
 }
 
-if (module.parent) {
+if (require.main !== module) {
   // Export the constructor in compact mode
   module.exports = (options: Partial<ioBroker.AdapterOptions> | undefined) =>
     new Allnetipsocketoutlet4176(options);

@@ -1,6 +1,6 @@
 {
   "name": "iobroker.allnetipsocketoutlet4176",
-  "version": "0.0.8",
+  "version": "0.0.9",
   "description": "ALLNET IP Socket Outlet 4176 with 6 sockets",
   "author": {
     "name": "mghomedev",

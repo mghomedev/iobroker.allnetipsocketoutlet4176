@@ -1,8 +1,12 @@
 {
 	"common": {
 		"name": "allnetipsocketoutlet4176",
-		"version": "0.0.2",
+		"version": "0.0.9",
 		"news": {
+			"0.0.9": {
+				"en": "js-controller 8: replaced the deprecated createState/createChannel calls; io-package.json and the admin files are part of the npm package",
+				"de": "js-controller 8: veraltete Aufrufe createState/createChannel ersetzt; io-package.json und die Admin-Dateien sind Teil des npm-Pakets"
+			},
 			"0.0.2": {
 				"en": "require emscript 2017 and security updates"				
 			},

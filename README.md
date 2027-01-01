@@ -102,6 +102,10 @@ For later updates, the above procedure is not necessary. Just do the following:
 
 ## Changelog
 
+### 0.0.9
+* (mghomedev) compatibility with js-controller 8 and Node.js 24: replaced the deprecated `createState`/`createChannel` calls, so the log no longer fills with "deprecated" messages
+* (mghomedev) `io-package.json` and the admin files are part of the npm package, and `io-package.json` carries the same version as `package.json`
+
 ### 0.0.8
 * (mghomedev) version increased after npm package updates - downgraded node-fetch again to version 2.6.1 to get rid if iobroker errors regarding 2.6.1 ERR_REQUIRE_ESM see https://stackoverflow.com/questions/69087292/requirenode-fetch-gives-err-require-esm
 
