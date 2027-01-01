@@ -67,7 +67,9 @@
     "lint": "eslint --ext .ts src"
   },
   "files": [
+    "admin/",
     "build/",
+    "io-package.json",
     "lib/",
     "src"
   ],
