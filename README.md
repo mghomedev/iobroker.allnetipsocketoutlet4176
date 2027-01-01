@@ -85,22 +85,31 @@ See the documentation of [ioBroker.repositories](https://github.com/ioBroker/ioB
 
 ### Test the adapter manually on a local ioBroker installation
 In order to install the adapter locally without publishing, the following steps are recommended:
-1. Create a tarball from your dev directory:  
+1. Build the adapter and create a tarball from your dev directory:  
 	```bash
+	npm run build
 	npm pack
 	```
 1. Upload the resulting file to your ioBroker host
-1. Install it locally (The paths are different on Windows):
+1. Install it as the ioBroker user (The paths are different on Windows):
 	```bash
 	cd /opt/iobroker
-	npm i /path/to/tarball.tgz
+	./iobroker url /path/to/tarball.tgz allnetipsocketoutlet4176
 	```
 
-For later updates, the above procedure is not necessary. Just do the following:
-1. Overwrite the changed files in the adapter directory (`/opt/iobroker/node_modules/iobroker.allnetipsocketoutlet4176`)
-1. Execute `iobroker upload allnetipsocketoutlet4176` on the ioBroker host
+Repeat these steps for later updates. Do not overwrite files in the adapter directory (`/opt/iobroker/node_modules/iobroker.allnetipsocketoutlet4176`) by hand: ioBroker refers to the tarball, and npm unpacks it again and discards such changes. See [MIGRATION-js-controller-8.md](MIGRATION-js-controller-8.md) for details.
 
 ## Changelog
+
+### 0.0.10
+* (mghomedev) a device that cannot be reached no longer ends the adapter: it logs one warning, tries again at every poll and logs once when the device answers again. Before, the adapter crashed and ioBroker gave up restarting it after three attempts
+* (mghomedev) a switch command that fails is logged as a warning instead of ending the adapter
+* (mghomedev) the login is sent in the `Authorization` header instead of in the URL, so the password can no longer appear in log messages; passwords with special characters work now
+* (mghomedev) a request to the device is given up after 30 seconds
+
+### 0.0.9
+* (mghomedev) compatibility with js-controller 8 and Node.js 24: replaced the deprecated `createState`/`createChannel` calls, so the log no longer fills with "deprecated" messages
+* (mghomedev) `io-package.json` and the admin files are part of the npm package, and `io-package.json` carries the same version as `package.json`
 
 ### 0.0.8
 * (mghomedev) version increased after npm package updates - downgraded node-fetch again to version 2.6.1 to get rid if iobroker errors regarding 2.6.1 ERR_REQUIRE_ESM see https://stackoverflow.com/questions/69087292/requirenode-fetch-gives-err-require-esm

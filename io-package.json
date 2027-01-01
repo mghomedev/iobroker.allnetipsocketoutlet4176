@@ -1,8 +1,16 @@
 {
 	"common": {
 		"name": "allnetipsocketoutlet4176",
-		"version": "0.0.2",
+		"version": "0.0.10",
 		"news": {
+			"0.0.10": {
+				"en": "A device that cannot be reached no longer ends the adapter: one warning, then a new attempt at every poll. The device password can no longer appear in the log",
+				"de": "Ein nicht erreichbares Gerät beendet den Adapter nicht mehr: eine Warnung, dann ein neuer Versuch bei jeder Abfrage. Das Gerätepasswort kann nicht mehr im Log erscheinen"
+			},
+			"0.0.9": {
+				"en": "js-controller 8: replaced the deprecated createState/createChannel calls; io-package.json and the admin files are part of the npm package",
+				"de": "js-controller 8: veraltete Aufrufe createState/createChannel ersetzt; io-package.json und die Admin-Dateien sind Teil des npm-Pakets"
+			},
 			"0.0.2": {
 				"en": "require emscript 2017 and security updates"				
 			},
